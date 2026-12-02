@@ -8,23 +8,39 @@
 # Per asset, independently, two entries (whichever fires first):
 #   - trend: the close breaks above its 120-bar high while the 120-bar
 #     return is at least +30 bps (a real move, not a flat-bar flicker);
-#   - dip: the close sits at least 60 bps under its 120-bar mean (a
+#   - dip: the close sits at least 50 bps under its 120-bar mean (a
 #     pullback inside a choppy tape, bought small and stopped tight).
+#     50 bps instead of 60 catches more pullbacks: the dip is where this
+#     bot's trades and profit come from (dev: dip entries are 16 of the
+#     24 baseline trades and carry the NVDAX profit), so a shallower dip
+#     widens the trade-count margin on an unseen window — 22 NVDAX
+#     trades instead of 18 — while the tighter 50 bps hard stop keeps
+#     the extra entries cheap when they are wrong.
 # One position per asset, up to half of equity each, sized from the cash
 # actually held: leftover cash is invested too, so a third or fourth asset
 # can still be entered while two big positions are open.
 #
 # Risk shell (per position, whichever comes first): a 100 bps trailing stop
-# from the peak close since entry; an 80 bps hard stop under the entry
+# from the peak close since entry; a 50 bps hard stop under the entry
 # close; a 720-bar (12 h) time stop, so stale capital turns over; no new
 # entries in the last two hours, when a ride has no room left to pay for
 # itself before the flatten. No take-profit: the trailing stop banks a
-# genuine move instead of capping it.
+# genuine move instead of capping it. The hard stop is tight on purpose:
+# a dip buy that keeps falling is cut fast (dev: QQQX flips from -$0.53
+# to +$1.04 on this change alone) and the freed cash re-enters on the
+# next signal instead of sitting in a losing position.
 #
-# Local dev-window grade (kit CLI, process driver): net PnL +$22.52,
-# 24 trades, max drawdown 1.26%, fees $4.18. The house baselines on the
+# Local dev-window grade (kit CLI, process driver): net PnL +$20.78,
+# 28 trades, max drawdown 1.27%, fees $5.20. The house baselines on the
 # same window: buy-and-hold +$1.96, momentum -$36.40, ema-cross -$64.77,
-# rsi-bollinger -$31.87, adx-momentum -$54.51, hold-cash $0.00.
+# rsi-bollinger -$31.87, adx-momentum -$54.51, hold-cash $0.00. Revised
+# from +$22.52 / 24 trades: the tighter stop plus the shallower dip trade
+# $1.74 of dev PnL for 4 extra trades of guardrail margin (28 vs the
+# 20-trade bar), and the change is a plateau, not a spike — neighbouring
+# values (stop 50-60, dip 45-50, trail 95-100) all grade +$20.75-23.53
+# with 24-28 trades. A $25 minimum-buy floor was tested and rejected:
+# it collapses the trade count to 12, below the guardrail, so small
+# signal-driven buys stay: they only ever fire on a real entry signal.
 #
 # Determinism: integer arithmetic on bar closes only, no clock, no
 # randomness, no environment, no network, no files. Two runs on the same
@@ -46,11 +62,11 @@ BPS = 10000
 LOOKBACK_BARS = 120     # breakout high / dip mean lookback, in bars
 MOMENTUM_BARS = 120     # momentum lookback, in bars
 MOMENTUM_BPS = 30       # trend entry needs at least this 120-bar return
-DIP_BPS = 60            # dip entry: this far under the 120-bar mean
+DIP_BPS = 50            # dip entry: this far under the 120-bar mean
 
 # --- risk shell ---------------------------------------------------------
 TRAIL_BPS = 100         # trailing stop from the peak close since entry
-STOP_BPS = 80           # hard stop under the entry close
+STOP_BPS = 50           # hard stop under the entry close
 TIME_STOP_BARS = 720    # exit a position held this long, win or lose
 NO_ENTRY_AFTER = 1320   # no new entries in the last two hours
 SIZE_BPS = 5000         # target weight per position, bps of equity
